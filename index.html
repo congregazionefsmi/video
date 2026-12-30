@@ -1348,6 +1348,56 @@ async function handleVideoFiles(files) {
   box.textContent = failed.join('\n');
   showToast(`${state.clips.length} clip(s) ready, ${failed.length} problem(s)`, failed.length ? 'warn' : 'success');
 }
+  
+// Clip order: tap thumbnails in the order you want, or reverse the list.
+(() => {
+  const grid = document.getElementById('clips-grid');
+  const bar = document.createElement('div');
+  bar.className = 'flex flex-wrap items-center gap-2';
+  const make = (label) => {
+    const b = document.createElement('button');
+    b.textContent = label;
+    b.className = 'px-4 py-2 rounded-xl bg-violet-600 text-white text-xs font-semibold';
+    bar.appendChild(b);
+    return b;
+  };
+  const pickBtn = make('Set order by tapping');
+  const reverseBtn = make('Reverse order');
+  grid.before(bar);
+  let picked = null; // clips in tapped order while picking
+
+  const apply = (clips) => {
+    state.clips = clips;
+    renderClipsGrid();
+    if (state.timeline.length) showToast('Order changed. Tap Auto-Cut to Music again.', 'warn');
+  };
+  const finish = () => {
+    const first = picked.filter((c) => state.clips.includes(c));
+    picked = null;
+    pickBtn.textContent = 'Set order by tapping';
+    reverseBtn.hidden = false;
+    apply(first.concat(state.clips.filter((c) => !first.includes(c))));
+  };
+  pickBtn.addEventListener('click', () => {
+    if (picked) return finish();
+    if (!state.clips.length) return showToast('Add videos first.', 'warn');
+    picked = [];
+    pickBtn.textContent = 'Done';
+    reverseBtn.hidden = true;
+    Array.from(grid.children).forEach((card) => { card.querySelector('span').textContent = 'Tap'; });
+  });
+  reverseBtn.addEventListener('click', () => apply([...state.clips].reverse()));
+  grid.addEventListener('click', (e) => {
+    if (!picked) return;
+    e.stopPropagation(); // blocks the remove button while picking
+    const card = Array.from(grid.children).find((c) => c.contains(e.target));
+    if (!card) return;
+    const clip = state.clips[Array.from(grid.children).indexOf(card)];
+    if (!picked.includes(clip)) picked.push(clip);
+    card.querySelector('span').textContent = `#${picked.indexOf(clip) + 1}`;
+    if (picked.length === state.clips.length) finish();
+  }, true);
+})();
   </script>
 </body>
 </html>
